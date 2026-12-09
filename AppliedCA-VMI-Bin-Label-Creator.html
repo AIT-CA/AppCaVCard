@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>VMI Bin Label Maker</title>
+<title>VMI Label Maker</title>
+<meta name="claude:search" content="A label maker for Dymo LabelWriter 550 Turbo labels with two tabs. Bin Labels builds QR-code part labels from an Excel or CSV parts list. Image Labels makes divider labels with a picture, series name, description and right-pointing arrow. Preview live, then save a PDF or Word file. Navy-and-white form with a live preview.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -103,6 +104,9 @@
   button.primary { font: inherit; font-weight: 600; font-size: 15px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 12px 16px; cursor: pointer; width: 100%; }
   button.primary:hover:not(:disabled) { filter: brightness(1.12); }
   button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.toggle { font: inherit; font-weight: 600; font-size: 14px; text-align: left; width: 100%; background: var(--bg); color: var(--fg); border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+  button.toggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.secondary { font: inherit; font-weight: 600; font-size: 15px; background: transparent; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 8px; padding: 10px 16px; cursor: pointer; width: 100%; }
   button.secondary:hover:not(:disabled) { background: var(--accent-soft); }
   button.secondary:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -123,15 +127,44 @@
   .sheet { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden; line-height: 0; box-shadow: 0 1px 2px rgba(20, 20, 50, .08); }
   .sheet canvas { width: 100%; height: auto; display: block; }
   .empty { color: var(--muted); padding: 24px 0; }
+  /* tabs and the Series Labels tab (scoped so the Bin Labels styles are untouched) */
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+  .tab { font: inherit; font-weight: 600; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 16px; cursor: pointer; margin-bottom: -1px; }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #tab-series .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  #tab-series .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  #tab-series label { font-size: 13px; }
+  #tab-series input[type="text"] { font-family: var(--font-body); font-size: 14px; }
+  #tab-series input[type="range"] { width: 100%; accent-color: var(--accent); }
+  #tab-series .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+  #tab-series .cardhead { display: flex; justify-content: space-between; align-items: center; }
+  #tab-series .cardhead strong { font-size: 13px; }
+  #tab-series .link { font: inherit; font-size: 12.5px; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 2px 0; align-self: flex-start; }
+  #tab-series .drop { background: var(--surface); padding: 10px 12px; }
+  #tab-series .drop strong { font-size: 13px; }
+  #tab-series .drop.has { border-style: solid; border-color: var(--ok); }
+  #tab-series button:disabled { opacity: 0.45; cursor: not-allowed; }
+  #note { min-height: 1.4em; }
+  #slcount, #size { font-size: 12.5px; color: var(--muted); }
+  #slgrid { display: flex; flex-direction: column; gap: 14px; }
+  #slgrid .sheet { display: inline-block; align-self: flex-start; padding: 10px; }
+  #slgrid .sheet canvas { width: auto; max-width: 100%; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <main class="app">
   <header>
-    <h1>VMI Bin Label Maker</h1>
-    <p>Dymo 30336 &middot; 2-1/8 &times; 1 in &middot; LabelWriter 550 Turbo</p>
+    <h1>VMI Label Maker</h1>
+    <p>Dymo LabelWriter 550 Turbo</p>
   </header>
 
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab" role="tab" id="tabBtnBin" aria-selected="true" aria-controls="tab-bin">Bin labels</button>
+    <button type="button" class="tab" role="tab" id="tabBtnSeries" aria-selected="false" aria-controls="tab-series">Image Labels</button>
+  </div>
+
+  <div id="tab-bin" role="tabpanel" aria-labelledby="tabBtnBin">
   <div class="layout">
     <section class="panel" aria-label="Settings">
       <div class="step">
@@ -152,9 +185,18 @@
       <div class="step">
         <h2>3 &middot; Options</h2>
         <div class="opts">
+          <div class="field wide">
+            <button type="button" id="cmirToggle" class="toggle" aria-pressed="false">Print customer part number (CMIR): Off</button>
+            <p class="hint">When On, the CMIR prints at the top of the label and the Mfg part number prints just below it.</p>
+          </div>
+          <div class="field wide">
+            <button type="button" id="binToggle" class="toggle" aria-pressed="false">Print bin location: Off</button>
+            <p class="hint">When On, the bin location prints at the bottom right, and Min/Max get a little smaller to make room.</p>
+          </div>
           <div class="field"><label for="copies">Labels per part</label><input type="number" id="copies" min="1" max="20" value="1"></div>
-          <div class="field"><label for="mfgsize">Part number size (pt)</label><input type="number" id="mfgsize" min="6" max="16" step="0.5" value="11"></div>
-          <div class="field"><label for="leftpad">Extra left margin (in)</label><input type="number" id="leftpad" min="0" max="0.2" step="0.01" value="0.03"></div>
+          <div class="field"><label for="mfgsize">Part number size (pt)</label><input type="number" id="mfgsize" min="6" max="16" step="0.5" value="10"></div>
+          <div class="field"><label for="descsize">Description size (pt)</label><input type="number" id="descsize" min="5" max="10" step="0.5" value="7.5"></div>
+          <div class="field"><label for="leftpad">Extra left margin (in)</label><input type="number" id="leftpad" min="0" max="0.2" step="0.01" value="0.04"></div>
           <div class="field"><label for="dmin">Default Min</label><input type="number" id="dmin" min="0" placeholder="blank"></div>
           <div class="field"><label for="dmax">Default Max</label><input type="number" id="dmax" min="0" placeholder="blank"></div>
           <p class="hint wide">Default Min and Max are used only for parts that have none in the file.</p>
@@ -189,6 +231,75 @@
       <div id="grid"></div>
     </section>
   </div>
+</div>
+
+  <div id="tab-series" role="tabpanel" aria-labelledby="tabBtnSeries" hidden>
+  <p class="hint" style="margin-bottom:16px">One label per series: picture on the left, then the series, a short description and an arrow pointing right at the fittings it covers.</p>
+  <div class="layout">
+    <section class="panel" aria-label="Series label settings">
+      <div class="step">
+        <h2>1 &middot; Label size</h2>
+        <select id="preset" aria-label="Label size"></select>
+        <div class="row" id="customRow" hidden>
+          <div class="field"><label for="cw">Width (in)</label><input type="number" id="cw" min="1" max="4.5" step="0.01" value="2.125"></div>
+          <div class="field"><label for="ch">Height (in)</label><input type="number" id="ch" min="0.5" max="4.5" step="0.01" value="1"></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2>2 &middot; Labels</h2>
+        <div id="list" class="step"></div>
+        <button type="button" class="secondary" id="add">+ Add another label</button>
+      </div>
+
+      <div class="step">
+        <h2>3 &middot; Options</h2>
+        <button type="button" id="arrow" class="toggle" aria-pressed="true">Arrow pointing right: On</button>
+        <div class="row">
+          <div class="field"><label for="fit">Picture fit</label>
+            <select id="fit"><option value="contain">Show whole picture</option><option value="cover">Fill the box (crops)</option></select></div>
+          <div class="field"><label for="imgw">Picture width (in)</label><input type="number" id="imgw" min="0.2" max="3" step="0.01" placeholder="Automatic"></div>
+          <div class="field"><label for="ssize">Series text size (pt)</label><input type="number" id="ssize" min="6" max="24" step="0.5" value="14"></div>
+          <div class="field"><label for="dsize">Description size (pt)</label><input type="number" id="dsize" min="4" max="12" step="0.5" value="7"></div>
+          <div class="field"><label for="margin">Edge margin (in)</label><input type="number" id="margin" min="0.03" max="0.3" step="0.01" value="0.05"></div>
+        </div>
+        <button type="button" id="bw" class="toggle" aria-pressed="false">Sharpen for black &amp; white printing: Off</button>
+        <div class="field" id="thrWrap" hidden>
+          <label for="thr">Darkness cutoff</label>
+          <input type="range" id="thr" min="40" max="220" value="140">
+          <p class="hint">Move left for less black, right for more.</p>
+        </div>
+        <p class="hint">The LabelWriter prints in black only. Logos and line art print best. Photos print as gray dots. Text shrinks automatically to fit the space beside the picture.</p>
+      </div>
+
+      <div class="step">
+        <div class="saves">
+          <button class="primary" id="savePdf" type="button" disabled>Save PDF</button>
+          <button class="secondary" id="slsavedoc" type="button" disabled>Save Word file</button>
+        </div>
+        <p class="status" id="note" aria-live="polite"></p>
+      </div>
+
+      <details>
+        <summary>Printing on the LabelWriter</summary>
+        <ol>
+          <li>Open the saved PDF and choose <b>Print</b>.</li>
+          <li>Pick the <b>DYMO LabelWriter 550 Turbo</b>.</li>
+          <li>Set the paper size to match the label roll you loaded.</li>
+          <li>Set scale to <b>100% / Actual size</b>, not Fit to page.</li>
+          <li>Print one label first to check it.</li>
+        </ol>
+        <p class="hint" style="margin-top:10px">Word file: one page per label, sized to the label. The picture and arrow are pictures, and the series and description are normal text you can edit. In Word, right-click the picture and choose Change Picture to swap it.</p>
+      </details>
+    </section>
+
+    <section class="preview" aria-label="Series label preview">
+      <div class="bar"><h2>Preview</h2><span id="slcount"></span></div>
+      <div id="slgrid"></div>
+      <span id="size"></span>
+    </section>
+  </div>
+  </div>
 </main>
 
 <script>
@@ -215,8 +326,10 @@
   const FIELDS = [
     { key: "sap",  label: "SAP number",      aliases: ["applied sap number", "applied sap", "sap number", "sap", "sap no", "applied part number", "product number", "product id"] },
     { key: "mfg",  label: "Mfg part number", aliases: ["mfg part number", "mfg part", "mfg part no", "mfg", "mfr part number", "mfr part", "manufacturer part number", "manufacturer part", "mfg number"] },
+    { key: "cmir", label: "Customer part # (CMIR)", aliases: ["customer part number", "customer part", "customer part no", "customer part #", "cmir", "cmir number", "cmir part number", "cust part number"] },
     { key: "desc", label: "Description",     aliases: ["description", "item description", "part description", "product description"] },
     { key: "min",  label: "Min",             aliases: ["min", "minimum", "min qty", "min quantity"] },
+    { key: "bin",  label: "Bin location",    aliases: ["bin location", "bin", "bin loc", "bin no", "bin number", "bin #", "storage location", "location"] },
     { key: "max",  label: "Max",             aliases: ["max", "maximum", "max qty", "max quantity"] }
   ];
   const normHead = s => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -229,25 +342,27 @@
       const n = names[i];
       if (field.key === "sap" && /\bsap\b/.test(n)) return i;
       if (field.key === "mfg" && /(mfg|mfr|manufacturer)/.test(n) && n.includes("part")) return i;
+      if (field.key === "cmir" && (/cmir/.test(n) || (/(customer|cust)/.test(n) && n.includes("part")))) return i;
       if (field.key === "desc" && n.includes("desc")) return i;
       if (field.key === "min" && /^min\b/.test(n)) return i;
       if (field.key === "max" && /^max\b/.test(n)) return i;
+      if (field.key === "bin" && /\bbin\b/.test(n)) return i;
     }
     return -1;
   }
 
   /* ---------- state ---------- */
   const EXAMPLE_ROWS = [
-    ["Applied SAP Number", "Mfg Part Number", "Description", "Min", "Max"],
-    ["100756041", "6205", "Deep groove ball bearing 25mm x 52mm x 15mm", 2, 4],
-    ["100756042", "6204-2RS", "Deep groove ball bearing, double sealed, 20mm x 47mm x 14mm, C3 clearance, high temperature grease", 5, 10],
-    ["100123456", "22222-E-C3-VERY-LONG-PART", "Spherical roller bearing 110mm x 200mm x 53mm", 1, 2]
+    ["Applied SAP Number", "Mfg Part Number", "Description", "Min", "Max", "CMIR", "Bin"],
+    ["100756041", "6205", "Deep groove ball bearing 25mm x 52mm x 15mm", 2, 4, "BRG-6205-C3", "A-12"],
+    ["100756042", "6204-2RS", "Deep groove ball bearing, double sealed, 20mm x 47mm x 14mm, C3 clearance, high temperature grease", 5, 10, "", "B3"],
+    ["100123456", "22222-E-C3-VERY-LONG-PART", "Spherical roller bearing 110mm x 200mm x 53mm", 1, 2, "MILL-0042817", "C-104"]
   ];
   let state = { rows: EXAMPLE_ROWS, headerIdx: 0, map: {}, isExample: true, fileName: "vmi", parts: [] };
 
   const $ = id => document.getElementById(id);
   const el = { file: $("file"), drop: $("drop"), status: $("fileStatus"), fields: $("fields"), copies: $("copies"),
-    mfgsize: $("mfgsize"), leftpad: $("leftpad"), dmin: $("dmin"), dmax: $("dmax"), prefix: $("prefix"), save: $("save"), saveDoc: $("saveDoc"), saveNote: $("saveNote"),
+    mfgsize: $("mfgsize"), leftpad: $("leftpad"), descsize: $("descsize"), cmirBtn: $("cmirToggle"), binBtn: $("binToggle"), dmin: $("dmin"), dmax: $("dmax"), prefix: $("prefix"), save: $("save"), saveDoc: $("saveDoc"), saveNote: $("saveNote"),
     count: $("count"), warnings: $("warnings"), grid: $("grid") };
 
   /* ---------- helpers ---------- */
@@ -268,7 +383,33 @@
   function fitSize(t, bold, max, min, maxW) { let s = max; while (s > min && width(t, bold, s) > maxW) s -= 0.25; return s; }
 
   /* largest size for the big part number at the top; the label shrinks it further if the text is long */
-  function mfgMax() { const v = parseFloat(el.mfgsize.value); return isFinite(v) ? Math.max(5, Math.min(16, v)) : 11; }
+  function mfgMax() { const v = parseFloat(el.mfgsize.value); return isFinite(v) ? Math.max(5, Math.min(16, v)) : 10; }
+  const cmirOn = () => el.cmirBtn.getAttribute("aria-pressed") === "true";
+  const binOn = () => el.binBtn.getAttribute("aria-pressed") === "true";
+  /* bottom row: Min/Max on the left, bin location on the right (when switched on and present) */
+  function bottomPlan(part, fullW) {
+    const withBin = binOn() && !!part.bin, mmSize = withBin ? 7 : 8;
+    const hasMM = part.min !== "" || part.max !== "";
+    const mmText = hasMM ? "Min: " + (part.min || "-") + (withBin ? "  " : "     ") + "Max: " + (part.max || "-") : "";
+    let binSize = 0, binTight = false;
+    if (withBin) {
+      const room = fullW - (hasMM ? width(mmText, true, mmSize) + 6 : 0);
+      binSize = fitSize(part.bin, true, 9, 5.5, room);
+      binTight = width(part.bin, true, binSize) > room;
+    }
+    return { withBin, mmSize, hasMM, mmText, binSize, binTight, has: hasMM || withBin,
+             h: Math.max(hasMM ? mmSize : 0, binSize) };
+  }
+  /* what prints in the big part-number slot: CMIR first (when switched on and present), then the Mfg part number */
+  function idTexts(part) {
+    const out = [];
+    if (cmirOn() && part.cmir) {
+      out.push({ text: part.cmir, bold: true, name: "CMIR number" });
+      if (part.mfg) out.push({ text: part.mfg, bold: false, name: "Mfg part number" });
+    } else if (part.mfg) out.push({ text: part.mfg, bold: true, name: "Mfg part number" });
+    return out;
+  }
+  function descMax() { const v = parseFloat(el.descsize.value); return isFinite(v) ? Math.max(5, Math.min(10, v)) : 7.5; }
 
   /* extra blank space on the left edge, entered in inches, used in points; everything shifts right and the text column narrows */
   function leftPad() { const v = parseFloat(el.leftpad.value); return isFinite(v) ? Math.max(0, Math.min(0.2, v)) * 72 : 0; }
@@ -291,38 +432,44 @@
     const tx = M + ox + QR + 6, fullW = W - M - tx, topW = fullW - LOGO - 3;
     let y = M;
 
-    const mfg = part.mfg;
-    if (mfg) {
-      const size = fitSize(mfg, true, mfgMax(), Math.min(9, mfgMax()), topW);
-      if (width(mfg, true, size) <= topW) {
-        y += size * 0.85; g.text(mfg, tx, y, size, true); y += size * 0.25 + 3;
-      } else {
-        let s = Math.min(9, mfgMax()), first, second;
-        for (;;) {
-          first = mfg;
-          while (width(first, true, s) > topW && first.length > 1) first = first.slice(0, -1);
-          second = mfg.slice(first.length);
-          if (width(second, true, s) <= topW || s <= 5) break;
-          s -= 0.25;
+    const ids = idTexts(part);
+    if (ids.length) {
+      ids.forEach((it, k) => {
+        const text = it.text, bold = it.bold, gap = k < ids.length - 1 ? 1.5 : 3;
+        const size = fitSize(text, bold, mfgMax(), Math.min(9, mfgMax()), topW);
+        if (width(text, bold, size) <= topW) {
+          y += size * 0.85; g.text(text, tx, y, size, bold); y += size * 0.25 + gap;
+        } else {
+          let s = Math.min(9, mfgMax()), first, second;
+          for (;;) {
+            first = text;
+            while (width(first, bold, s) > topW && first.length > 1) first = first.slice(0, -1);
+            second = text.slice(first.length);
+            if (width(second, bold, s) <= topW || s <= 5) break;
+            s -= 0.25;
+          }
+          warn.push(sap + ": " + it.name + " is long and wraps to two lines");
+          y += s * 0.85; g.text(first, tx, y, s, bold);
+          y += s * 1.1;  g.text(second, tx, y, s, bold);
+          y += s * 0.25 + gap - 1;
         }
-        warn.push(sap + ": Mfg part number is long and wraps to two lines");
-        y += s * 0.85; g.text(first, tx, y, s, true);
-        y += s * 1.1;  g.text(second, tx, y, s, true);
-        y += s * 0.25 + 2;
-      }
+      });
     } else {
       y += LOGO;
     }
 
     y = Math.max(y, M + LOGO + 2);   /* description always starts below the logo */
-    const mmSize = 8, mn = part.min, mx = part.max;
-    const hasMM = mn !== "" || mx !== "";
-    if (hasMM) g.text("Min: " + (mn || "-") + "     Max: " + (mx || "-"), tx, H - M - 1, mmSize, true);
+    const bp = bottomPlan(part, fullW);
+    if (bp.hasMM) g.text(bp.mmText, tx, H - M - 1, bp.mmSize, true);
+    if (bp.withBin) {
+      g.text(part.bin, W - M, H - M - 1, bp.binSize, true, "right");
+      if (bp.binTight) warn.push(sap + ": bin location is too long to fit beside Min/Max");
+    }
 
     const desc = part.desc;
     if (desc) {
-      const availH = (H - M - (hasMM ? mmSize + 4 : 0)) - y;
-      let size = 7.5, lines = [], fits = false;
+      const availH = (H - M - (bp.has ? bp.h + 4 : 0)) - y;
+      let size = descMax(), lines = [], fits = false;
       while (size >= 5) {
         lines = setFont(false, size).splitTextToSize(desc, fullW);
         if (lines.length * size * 1.12 <= availH) { fits = true; break; }
@@ -355,7 +502,7 @@
       text(s, x, y, size, bold, align) {
         ctx.fillStyle = "#000";
         ctx.font = (bold ? "bold " : "") + (size * S) + 'px Helvetica, Arial, "Liberation Sans", sans-serif';
-        ctx.textAlign = align === "center" ? "center" : "left";
+        ctx.textAlign = align === "center" ? "center" : align === "right" ? "right" : "left";
         ctx.textBaseline = "alphabetic";
         ctx.fillText(s, x * S, y * S);
       },
@@ -382,7 +529,7 @@
         doc.setTextColor(0, 0, 0);
         doc.setFont("helvetica", bold ? "bold" : "normal");
         doc.setFontSize(size);
-        doc.text(s, x, y, align === "center" ? { align: "center" } : undefined);
+        doc.text(s, x, y, align ? { align } : undefined);
       },
       logo(x, y, size) { if (logoPng) doc.addImage(logoPng, "PNG", x, y, size, size, "applied-logo", "FAST"); }
     };
@@ -418,7 +565,7 @@
       let mn = get(row, "min"), mx = get(row, "max");
       if (mn === "") mn = dmin;
       if (mx === "") mx = dmax;
-      parts.push({ sap, mfg: get(row, "mfg"), desc: get(row, "desc"), min: mn, max: mx });
+      parts.push({ sap, mfg: get(row, "mfg"), cmir: get(row, "cmir"), bin: get(row, "bin"), desc: get(row, "desc"), min: mn, max: mx });
     }
     state.parts = parts;
   }
@@ -448,6 +595,20 @@
     const warn = [];
     if (state.map.sap == null || state.map.sap < 0) warn.push("Pick the SAP number column above. Every label needs one.");
 
+    if (cmirOn()) {
+      if (state.map.cmir == null || state.map.cmir < 0) warn.push("CMIR is switched on. Pick the Customer part # (CMIR) column in step 2.");
+      else {
+        const miss = state.parts.filter(p => !p.cmir).length;
+        if (miss) warn.push(miss + " part" + (miss === 1 ? " has" : "s have") + " no CMIR number and will print the Mfg part number only.");
+      }
+    }
+    if (binOn()) {
+      if (state.map.bin == null || state.map.bin < 0) warn.push("Bin location is switched on. Pick the Bin location column in step 2.");
+      else {
+        const miss = state.parts.filter(p => !p.bin).length;
+        if (miss) warn.push(miss + " part" + (miss === 1 ? " has" : "s have") + " no bin location and will print without one.");
+      }
+    }
     state.parts.forEach(p => layout(dryPen, p, prefix + encodeURIComponent(p.sap), warn));
 
     el.count.textContent = total
@@ -536,7 +697,7 @@
   ["dragenter", "dragover"].forEach(ev => el.drop.addEventListener(ev, e => { e.preventDefault(); el.drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach(ev => el.drop.addEventListener(ev, e => { e.preventDefault(); el.drop.classList.remove("over"); }));
   el.drop.addEventListener("drop", e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadFile(f); });
-  [el.copies, el.mfgsize, el.leftpad, el.dmin, el.dmax, el.prefix].forEach(i => i.addEventListener("input", async () => { await refresh(); setStatus(); }));
+  [el.copies, el.mfgsize, el.descsize, el.leftpad, el.dmin, el.dmax, el.prefix].forEach(i => i.addEventListener("input", async () => { await refresh(); setStatus(); }));
 
   /* ---------- PDF ---------- */
   function buildPdf() {
@@ -573,21 +734,22 @@
   /* same sizing rules as the PDF layout, expressed for Word paragraphs */
   function planText(part) {
     const ox = leftPad(), tx = M + ox + QR + 6, fullW = W - M - tx, topW = fullW - LOGO - 3;
-    const plan = { sapSize: fitSize(part.sap, true, 8, 5, QR + 4), mfgSize: 14, mfgLines: 1, descSize: 7.5, descText: part.desc, descLines: 0 };
-    if (part.mfg) {
-      plan.mfgSize = fitSize(part.mfg, true, mfgMax(), Math.min(9, mfgMax()), topW);
-      if (width(part.mfg, true, plan.mfgSize) <= topW) plan.mfgLines = 1;
-      else {
+    const plan = { sapSize: fitSize(part.sap, true, 8, 5, QR + 4), descSize: 7.5, descText: part.desc, descLines: 0, ids: [], idH: 0 };
+    idTexts(part).forEach((it, k, arr) => {
+      let size = fitSize(it.text, it.bold, mfgMax(), Math.min(9, mfgMax()), topW), lines = 1;
+      if (width(it.text, it.bold, size) > topW) {
         /* Word wraps greedily at hyphens, so leave room: shrink until the text needs well under two full lines */
-        let sz = Math.min(9, mfgMax()); while (sz > 5.5 && width(part.mfg, true, sz) > 1.5 * topW) sz -= 0.25;
-        plan.mfgSize = sz; plan.mfgLines = 2;
+        size = Math.min(9, mfgMax()); while (size > 5.5 && width(it.text, it.bold, size) > 1.5 * topW) size -= 0.25;
+        lines = 2;
       }
-    }
+      plan.ids.push({ text: it.text, bold: it.bold, size, lines, last: k === arr.length - 1 });
+      plan.idH += lines * size * 1.1 + (k === arr.length - 1 ? 3 : 1.5);
+    });
     if (part.desc) {
-      const hasMM = part.min !== "" || part.max !== "";
-      const used = Math.max(LOGO + 2, part.mfg ? plan.mfgLines * plan.mfgSize * 1.1 + 3 : 0);
-      const availH = 60 - (hasMM ? 12 : 0) - used;
-      let size = 7.5, lines = [], fits = false;
+      const bp = bottomPlan(part, fullW);
+      const used = Math.max(LOGO + 2, plan.idH);
+      const availH = 60 - (bp.has ? bp.h + 4 : 0) - used;
+      let size = descMax(), lines = [], fits = false;
       while (size >= 5) {
         lines = setFont(false, size).splitTextToSize(part.desc, fullW);
         if (lines.length * size * 1.12 <= availH) { fits = true; break; }
@@ -603,7 +765,7 @@
       }
       plan.descSize = size; plan.descLines = lines.length;
     }
-    plan.used = Math.max(LOGO + 2, part.mfg ? plan.mfgLines * plan.mfgSize * 1.1 + 3 : 0) + plan.descLines * plan.descSize * 1.12;
+    plan.used = Math.max(LOGO + 2, plan.idH) + plan.descLines * plan.descSize * 1.12;
     return plan;
   }
 
@@ -623,7 +785,6 @@
     for (const part of state.parts) {
       const plan = planText(part);
       const url = prefix + encodeURIComponent(part.sap);
-      const hasMM = part.min !== "" || part.max !== "";
 
       const left = [
         new D.Paragraph({ spacing: { before: 0, after: 0 }, children: [
@@ -634,9 +795,12 @@
       ];
 
       const right = [];
-      if (part.mfg) {
-        right.push(new D.Paragraph({ indent: { right: tw(LOGO + 3) }, spacing: Object.assign({ before: 0, after: tw(Math.max(3, LOGO + 2 - plan.mfgLines * plan.mfgSize * 1.1)) }, exact(plan.mfgSize * 1.1)),
-          children: [new D.TextRun({ text: part.mfg, bold: true, size: hp(plan.mfgSize), font: "Arial" })] }));
+      if (plan.ids.length) {
+        plan.ids.forEach(it => {
+          const after = it.last ? Math.max(3, LOGO + 2 - plan.idH + 3) : 1.5;
+          right.push(new D.Paragraph({ indent: { right: tw(LOGO + 3) }, spacing: Object.assign({ before: 0, after: tw(after) }, exact(it.size * 1.1)),
+            children: [new D.TextRun({ text: it.text, bold: it.bold, size: hp(it.size), font: "Arial" })] }));
+        });
       } else {
         right.push(new D.Paragraph({ spacing: Object.assign({ before: 0, after: 0 }, exact(LOGO + 2)), children: [] }));
       }
@@ -644,9 +808,13 @@
         right.push(new D.Paragraph({ spacing: Object.assign({ before: 0, after: 0 }, exact(plan.descSize * 1.12)),
           children: [new D.TextRun({ text: plan.descText, size: hp(plan.descSize), font: "Arial" })] }));
       }
-      if (hasMM) {
-        right.push(new D.Paragraph({ spacing: Object.assign({ before: tw(Math.max(0, 50 - plan.used)), after: 0 }, exact(9)),
-          children: [new D.TextRun({ text: "Min: " + (part.min || "-") + "     Max: " + (part.max || "-"), bold: true, size: 16, font: "Arial" })] }));
+      const bpw = bottomPlan(part, W - M - (M + ox + QR + 6));
+      if (bpw.has) {
+        const kids = [];
+        if (bpw.hasMM) kids.push(new D.TextRun({ text: bpw.mmText, bold: true, size: hp(bpw.mmSize), font: "Arial" }));
+        if (bpw.withBin) kids.push(new D.TextRun({ children: [new D.Tab(), part.bin], bold: true, size: hp(bpw.binSize), font: "Arial" }));
+        right.push(new D.Paragraph({ tabStops: [{ type: D.TabStopType.RIGHT, position: rightW }],
+          spacing: Object.assign({ before: tw(Math.max(0, 50 - plan.used)), after: 0 }, exact(9)), children: kids }));
       }
 
       const cell = (w, kids) => new D.TableCell({ width: { size: w, type: D.WidthType.DXA }, margins: zero, borders: noB, verticalAlign: D.VerticalAlign.TOP, children: kids });
@@ -691,6 +859,16 @@
         }
       } catch (e) { downloadsApi = null; }
     }
+    if (!downloadsApi && !(window.claude && window.claude.use)) {
+      /* opened outside claude.ai (for example a saved copy of this page): use the browser's normal download */
+      downloadsApi = { save: async ({ filename, data }) => {
+        const url = URL.createObjectURL(data);
+        const a = document.createElement("a"); a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return { status: "saved" };
+      } };
+    }
     return downloadsApi;
   }
   const NO_SAVE_MSG = "Saving is blocked in this view. Open the page's Permissions menu (top right in claude.ai) and allow downloads, or send your Excel file to Claude in the chat and it will make the files for you.";
@@ -727,6 +905,20 @@
     el.save.disabled = el.saveDoc.disabled = !state.parts.length;
   });
 
+  el.cmirBtn.addEventListener("click", async () => {
+    const on = !cmirOn();
+    el.cmirBtn.setAttribute("aria-pressed", String(on));
+    el.cmirBtn.textContent = "Print customer part number (CMIR): " + (on ? "On" : "Off");
+    await refresh(); setStatus();
+  });
+
+  el.binBtn.addEventListener("click", async () => {
+    const on = !binOn();
+    el.binBtn.setAttribute("aria-pressed", String(on));
+    el.binBtn.textContent = "Print bin location: " + (on ? "On" : "Off");
+    await refresh(); setStatus();
+  });
+
   /* ---------- start ---------- */
   (async function init() {
     FIELDS.forEach(f => { state.map[f.key] = guessColumn(f, EXAMPLE_ROWS[0]); });
@@ -741,4 +933,321 @@
 })();
 </script>
 
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { id: "30336", name: "30336 · Small multipurpose · 2-1/8 × 1 in", w: 2.125, h: 1 },
+    { id: "30332", name: "30332 · Square · 1 × 1 in", w: 1, h: 1 },
+    { id: "30334", name: "30334 · Medium multipurpose · 2-1/4 × 3/4 in", w: 2.25, h: 0.75 },
+    { id: "30252", name: "30252 · Address · 3-1/2 × 1-1/8 in", w: 3.5, h: 1.125 },
+    { id: "30256", name: "30256 · Shipping · 4 × 2-5/16 in", w: 4, h: 2.3125 },
+    { id: "custom", name: "Custom size...", w: 0, h: 0 }
+  ];
+  var DPI = 300, SCREEN_PPI = 288, ARROW_PT = 9, GAP_IN = 0.08;
+  var $ = function (id) { return document.getElementById(id); };
+  var preset = $("preset");
+  var labels = [];
+  PRESETS.forEach(function (p) { var o = document.createElement("option"); o.value = p.id; o.textContent = p.name; preset.appendChild(o); });
+
+  /* tabs */
+  var tabs = [["tabBtnBin", "tab-bin"], ["tabBtnSeries", "tab-series"]];
+  tabs.forEach(function (t) {
+    $(t[0]).addEventListener("click", function () {
+      tabs.forEach(function (u) { var on = u === t; $(u[0]).setAttribute("aria-selected", String(on)); $(u[1]).hidden = !on; });
+      if (t[1] === "tab-series") refresh();
+    });
+  });
+
+  function num(el, d, lo, hi) { var v = parseFloat(el.value); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }
+  function dims() {
+    if (preset.value === "custom") return { w: num($("cw"), 2.125, 1, 4.5), h: num($("ch"), 1, 0.5, 4.5) };
+    var p = PRESETS.filter(function (x) { return x.id === preset.value; })[0];
+    return { w: p.w, h: p.h };
+  }
+  var arrowOn = function () { return $("arrow").getAttribute("aria-pressed") === "true"; };
+  var bwOn = function () { return $("bw").getAttribute("aria-pressed") === "true"; };
+
+  /* picture on the left, text column on the right (inches) */
+  function geom(d) {
+    var m = num($("margin"), 0.05, 0.03, 0.3), ih = d.h - 2 * m, maxW = d.w - 2 * m;
+    var iw = parseFloat($("imgw").value);
+    iw = isFinite(iw) && iw > 0 ? Math.min(iw, maxW - 0.4) : Math.min(ih, 0.45 * maxW);
+    iw = Math.max(0.2, iw);
+    return { m: m, iw: iw, ih: ih,
+      img: { x: m, y: m, w: iw, h: ih },
+      tb: { x: m + iw + GAP_IN, y: m, w: d.w - m - (m + iw + GAP_IN), h: ih } };
+  }
+
+  /* ---------- text measuring and planning (points) ---------- */
+  var mctx = document.createElement("canvas").getContext("2d");
+  function measure(t, size, bold) { mctx.font = (bold ? "bold " : "") + size + "px Helvetica, Arial, sans-serif"; return mctx.measureText(t).width; }
+  function wrapText(t, size, maxW) {
+    var words = t.split(/\s+/), lines = [], cur = "";
+    words.forEach(function (w) {
+      var tr = cur ? cur + " " + w : w;
+      if (cur && measure(tr, size, false) > maxW) { lines.push(cur); cur = w; } else cur = tr;
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function planFor(lab, tb) {
+    var W = tb.w * 72 * 0.96, avail = tb.h * 72, s = lab.series.trim(), dsc = lab.desc.trim();
+    var sMax = num($("ssize"), 14, 6, 24), dMax = num($("dsize"), 7, 4, 12), arrowH = arrowOn() ? ARROW_PT : 0, best = null;
+    for (var f = 1; f >= 0.4; f -= 0.05) {
+      var sz = 0, dz = Math.max(4, dMax * f), lines = [];
+      if (s) { sz = Math.max(5, sMax * f); while (sz > 5 && measure(s, sz, true) > W) sz -= 0.25; }
+      if (dsc) {
+        lines = wrapText(dsc, dz, W);
+        while (dz > 4.5 && lines.some(function (l) { return measure(l, dz, false) > W; })) { dz -= 0.25; lines = wrapText(dsc, dz, W); }
+      }
+      var hasText = !!(s || lines.length);
+      var h = (s ? sz * 1.2 : 0) + (lines.length ? 1 + lines.length * dz * 1.15 : 0) + (arrowH ? (hasText ? 3 : 0) + arrowH : 0);
+      best = { series: s, sSize: sz, lines: lines, dSize: dz, arrowH: arrowH, hasText: hasText, h: h };
+      if (h <= avail) break;
+    }
+    return best;
+  }
+
+  /* ---------- drawing ---------- */
+  function applyBW(ctx, w, h) {
+    var t = parseInt($("thr").value, 10), id = ctx.getImageData(0, 0, w, h), p = id.data;
+    for (var k = 0; k < p.length; k += 4) {
+      var a = p[k + 3] / 255, lum = (0.299 * p[k] + 0.587 * p[k + 1] + 0.114 * p[k + 2]) * a + 255 * (1 - a);
+      var v = lum < t ? 0 : 255; p[k] = p[k + 1] = p[k + 2] = v; p[k + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+  }
+  function imageCanvas(lab, wIn, hIn, ppi, preview) {
+    var c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(wIn * ppi)); c.height = Math.max(1, Math.round(hIn * ppi));
+    var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    var img = lab.img;
+    if (img) {
+      var s = ($("fit").value === "cover" ? Math.max : Math.min)(c.width / img.naturalWidth, c.height / img.naturalHeight);
+      var dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+    } else if (preview) {
+      ctx.strokeStyle = "#9a9ab0"; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
+      ctx.strokeRect(1, 1, c.width - 2, c.height - 2);
+      ctx.fillStyle = "#7a7a90"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = Math.max(10, Math.min(c.width, c.height) * 0.14) + "px sans-serif";
+      ctx.fillText("Picture", c.width / 2, c.height / 2);
+    }
+    return c;
+  }
+  function drawArrow(ctx, x, y, w, h) {
+    var head = h * 0.9, th = Math.max(1, h * 0.16), cy = y + h / 2;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x, cy - th / 2, Math.max(0, w - head * 0.8), th);
+    ctx.beginPath(); ctx.moveTo(x + w, cy); ctx.lineTo(x + w - head, cy - h / 2); ctx.lineTo(x + w - head, cy + h / 2); ctx.closePath(); ctx.fill();
+  }
+  function drawLabel(canvas, lab, ppi, preview) {
+    var d = dims(), g = geom(d), k = ppi / 72;
+    canvas.width = Math.round(d.w * ppi); canvas.height = Math.round(d.h * ppi);
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(imageCanvas(lab, g.img.w, g.img.h, ppi, preview), g.img.x * ppi, g.img.y * ppi);
+    var pl = planFor(lab, g.tb), x = g.tb.x * ppi, w = g.tb.w * ppi;
+    var y = g.tb.y * ppi + (g.tb.h * 72 - pl.h) / 2 * k;
+    ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    if (pl.series) {
+      ctx.font = "bold " + (pl.sSize * k) + "px Helvetica, Arial, sans-serif";
+      ctx.fillText(pl.series, x, y + pl.sSize * 0.95 * k); y += pl.sSize * 1.2 * k;
+    }
+    if (pl.lines.length) {
+      y += k;
+      pl.lines.forEach(function (line) {
+        ctx.font = (pl.dSize * k) + "px Helvetica, Arial, sans-serif";
+        ctx.fillText(line, x, y + pl.dSize * 0.95 * k); y += pl.dSize * 1.15 * k;
+      });
+    }
+    if (pl.arrowH) { if (pl.hasText) y += 3 * k; drawArrow(ctx, x, y, w, pl.arrowH * k); }
+    if (bwOn()) applyBW(ctx, canvas.width, canvas.height);
+    return d;
+  }
+
+  /* ---------- label list ---------- */
+  function hasContent(l) { return !!(l.img || l.series.trim() || l.desc.trim()); }
+  function buildCards() {
+    var list = $("list"); list.textContent = "";
+    labels.forEach(function (lab, i) {
+      var card = document.createElement("div"); card.className = "card";
+      var head = document.createElement("div"); head.className = "cardhead";
+      var t = document.createElement("strong"); t.textContent = "Label " + (i + 1); head.appendChild(t);
+      if (labels.length > 1) {
+        var rm = document.createElement("button"); rm.type = "button"; rm.className = "link"; rm.textContent = "Remove label";
+        rm.addEventListener("click", function () { labels.splice(i, 1); buildCards(); refresh(); });
+        head.appendChild(rm);
+      }
+      var drop = document.createElement("label"); drop.className = "drop";
+      var st = document.createElement("strong"); st.textContent = "Picture";
+      var nm = document.createElement("span");
+      var fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*";
+      drop.append(st, nm, fi);
+      lab.nameEl = nm; lab.dropEl = drop;
+      var s = document.createElement("input"); s.type = "text"; s.placeholder = "Series, e.g. 2021"; s.value = lab.series; s.autocomplete = "off"; s.setAttribute("aria-label", "Label " + (i + 1) + " series");
+      var d = document.createElement("input"); d.type = "text"; d.placeholder = "Description, e.g. O-Ring Boss / 37deg Flare"; d.value = lab.desc; d.autocomplete = "off"; d.setAttribute("aria-label", "Label " + (i + 1) + " description");
+      s.addEventListener("input", function () { lab.series = s.value; refresh(); });
+      d.addEventListener("input", function () { lab.desc = d.value; refresh(); });
+      fi.addEventListener("change", function () { if (fi.files[0]) load(lab, fi.files[0]); fi.value = ""; });
+      ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+      ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+      drop.addEventListener("drop", function (e) { var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) load(lab, f); });
+      var clr = document.createElement("button"); clr.type = "button"; clr.className = "link"; clr.textContent = "Remove picture"; clr.hidden = !lab.img;
+      clr.addEventListener("click", function () { lab.img = null; lab.name = ""; refresh(); });
+      lab.clearEl = clr;
+      card.append(head, drop, clr, s, d);
+      list.appendChild(card);
+    });
+  }
+  function load(lab, file) {
+    var note = $("note"); note.className = "status";
+    if (!file || !/^image\//.test(file.type)) { note.textContent = "That file is not a picture. Use a PNG, JPG, GIF or similar."; return; }
+    var img = new Image();
+    img.onload = function () { lab.img = img; lab.name = file.name; refresh(); };
+    img.onerror = function () { note.textContent = "That picture could not be read."; };
+    img.src = URL.createObjectURL(file);
+  }
+  function addLabel() { labels.push({ img: null, name: "", series: "", desc: "", nameEl: null, dropEl: null, clearEl: null }); }
+
+  function refresh() {
+    var d = dims(), grid = $("slgrid"); grid.textContent = "";
+    labels.forEach(function (lab, i) {
+      if (lab.nameEl) { lab.nameEl.textContent = lab.img ? lab.name : "Choose a picture, or drop it here"; lab.dropEl.classList.toggle("has", !!lab.img); lab.clearEl.hidden = !lab.img; }
+      var wrap = document.createElement("div"); wrap.className = "sheet";
+      var cv = document.createElement("canvas"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Preview of label " + (i + 1));
+      drawLabel(cv, lab, SCREEN_PPI, true);
+      cv.style.width = Math.min(d.w * 190, 640) + "px";
+      wrap.appendChild(cv); grid.appendChild(wrap);
+    });
+    var n = labels.filter(hasContent).length, any = n > 0;
+    $("slcount").textContent = labels.length + " label" + (labels.length === 1 ? "" : "s");
+    $("size").textContent = d.w + " × " + d.h + " in · prints at " + DPI + " dpi";
+    $("savePdf").disabled = !any; $("slsavedoc").disabled = !any;
+    if (!any) { $("note").className = "status"; $("note").textContent = "Add a picture or some text to enable saving."; }
+    else if ($("note").textContent === "Add a picture or some text to enable saving.") $("note").textContent = "";
+  }
+
+  $("add").addEventListener("click", function () { addLabel(); buildCards(); refresh(); });
+  preset.addEventListener("change", function () { $("customRow").hidden = preset.value !== "custom"; refresh(); });
+  ["cw", "ch", "fit", "imgw", "ssize", "dsize", "margin", "thr"].forEach(function (id) { $(id).addEventListener("input", refresh); });
+  $("fit").addEventListener("change", refresh);
+  $("arrow").addEventListener("click", function () {
+    var on = !arrowOn(); $("arrow").setAttribute("aria-pressed", String(on));
+    $("arrow").textContent = "Arrow pointing right: " + (on ? "On" : "Off"); refresh();
+  });
+  $("bw").addEventListener("click", function () {
+    var on = !bwOn(); $("bw").setAttribute("aria-pressed", String(on));
+    $("bw").textContent = "Sharpen for black & white printing: " + (on ? "On" : "Off");
+    $("thrWrap").hidden = !on; refresh();
+  });
+
+  /* ---------- saving ---------- */
+  var api = null;
+  async function getApi() {
+    if (api) return api;
+    var use = function (n) { return window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null); };
+    try { api = await use("downloads"); } catch (e) { api = null; }
+    if (!api && !(window.claude && window.claude.use)) {
+      api = { save: async function (o) {
+        var u = URL.createObjectURL(o.data), a = document.createElement("a"); a.href = u; a.download = o.filename;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+      } };
+    }
+    return api;
+  }
+  function baseName() { return "series_labels_" + preset.value; }
+  function printable() { return labels.filter(hasContent); }
+  function dataUrlBytes(u) {
+    var b = atob(u.split(",")[1]), a = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+    return a;
+  }
+
+  function buildPdf() {
+    var d = dims(), W = d.w * 72, H = d.h * 72, orient = W >= H ? "landscape" : "portrait";
+    var doc = new window.jspdf.jsPDF({ unit: "pt", format: [W, H], orientation: orient });
+    doc.setProperties({ title: "Series labels" });
+    printable().forEach(function (lab, i) {
+      var c = document.createElement("canvas"); drawLabel(c, lab, DPI, false);
+      if (i > 0) doc.addPage([W, H], orient);
+      doc.addImage(c.toDataURL("image/png"), "PNG", 0, 0, W, H, "label" + i, "FAST");
+    });
+    return doc.output("blob");
+  }
+
+  async function buildDocx() {
+    var D = window.docx, d = dims(), g = geom(d);
+    var tw = function (inch) { return Math.round(inch * 1440); }, px = function (inch) { return Math.round(inch * 96); };
+    var none = { style: D.BorderStyle.NONE, size: 0, color: "FFFFFF" };
+    var noB = { top: none, bottom: none, left: none, right: none }, zero = { top: 0, bottom: 0, left: 0, right: 0 };
+    var tiny = function () { return new D.Paragraph({ spacing: { before: 0, after: 0, line: 20, lineRule: D.LineRuleType.EXACT }, children: [] }); };
+    var land = d.w >= d.h, sections = [];
+    var leftW = tw(g.iw + GAP_IN), rightW = tw(g.tb.w);
+
+    printable().forEach(function (lab) {
+      var ic = imageCanvas(lab, g.img.w, g.img.h, DPI, false);
+      if (bwOn()) applyBW(ic.getContext("2d"), ic.width, ic.height);
+      var left = [new D.Paragraph({ run: { size: 2 }, spacing: { before: 0, after: 0 }, children: [
+        new D.ImageRun({ data: dataUrlBytes(ic.toDataURL("image/png")), type: "png", transformation: { width: px(g.img.w), height: px(g.img.h) } })] })];
+
+      var pl = planFor(lab, g.tb), right = [], first = true;
+      if (pl.series) {
+        right.push(new D.Paragraph({ spacing: { before: 0, after: 0, line: Math.round(pl.sSize * 1.2 * 20), lineRule: D.LineRuleType.EXACT },
+          children: [new D.TextRun({ text: pl.series, bold: true, size: Math.round(pl.sSize * 2), font: "Arial" })] }));
+        first = false;
+      }
+      pl.lines.forEach(function (line, k) {
+        right.push(new D.Paragraph({ spacing: { before: k === 0 ? 20 : 0, after: 0, line: Math.round(pl.dSize * 1.15 * 20), lineRule: D.LineRuleType.EXACT },
+          children: [new D.TextRun({ text: line, size: Math.round(pl.dSize * 2), font: "Arial" })] }));
+        first = false;
+      });
+      if (pl.arrowH) {
+        var ac = document.createElement("canvas");
+        ac.width = Math.max(1, Math.round(g.tb.w * DPI)); ac.height = Math.max(1, Math.round(pl.arrowH / 72 * DPI));
+        drawArrow(ac.getContext("2d"), 0, 0, ac.width, ac.height);
+        right.push(new D.Paragraph({ run: { size: 2 }, spacing: { before: first ? 0 : 60, after: 0 }, children: [
+          new D.ImageRun({ data: dataUrlBytes(ac.toDataURL("image/png")), type: "png", transformation: { width: px(g.tb.w), height: Math.max(1, Math.round(pl.arrowH * 96 / 72)) } })] }));
+      }
+      if (!right.length) right.push(tiny());
+
+      var cell = function (w, kids, va) { return new D.TableCell({ width: { size: w, type: D.WidthType.DXA }, margins: zero, borders: noB, verticalAlign: va, children: kids }); };
+      var table = new D.Table({
+        width: { size: leftW + rightW, type: D.WidthType.DXA }, columnWidths: [leftW, rightW], layout: D.TableLayoutType.FIXED, margins: zero,
+        borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
+        rows: [new D.TableRow({ height: { value: tw(g.ih), rule: D.HeightRule.EXACT }, children: [cell(leftW, left, D.VerticalAlign.TOP), cell(rightW, right, D.VerticalAlign.CENTER)] })]
+      });
+      sections.push({
+        properties: { page: {
+          size: land ? { width: tw(d.h), height: tw(d.w), orientation: D.PageOrientation.LANDSCAPE } : { width: tw(d.w), height: tw(d.h) },
+          margin: { top: tw(g.m), bottom: 0, left: tw(g.m), right: tw(g.m), header: 0, footer: 0 } } },
+        children: [table, tiny()]
+      });
+    });
+    var doc = new D.Document({ title: "Series labels", sections: sections });
+    return D.Packer.toBlob(doc);
+  }
+
+  async function save(kind) {
+    var a = await getApi(), note = $("note"); note.className = "status";
+    if (!a) { note.textContent = "Saving is blocked in this view. Open the page's Permissions menu (top right in claude.ai) and allow downloads."; return; }
+    $("savePdf").disabled = $("slsavedoc").disabled = true; note.textContent = kind === "docx" ? "Building Word file..." : "Building PDF...";
+    try {
+      var blob = kind === "docx" ? await buildDocx() : buildPdf(), name = baseName() + (kind === "docx" ? ".docx" : ".pdf");
+      await a.save({ filename: name, data: blob });
+      note.className = "status ok"; note.textContent = "Saved " + name;
+    } catch (e) {
+      note.textContent = e && e.code === "declined" ? "Save cancelled." : "That could not be saved from here. " + ((e && e.message) || "");
+    }
+    var any = printable().length > 0;
+    $("savePdf").disabled = $("slsavedoc").disabled = !any;
+  }
+  $("savePdf").addEventListener("click", function () { save("pdf"); });
+  $("slsavedoc").addEventListener("click", function () { save("docx"); });
+
+  addLabel(); buildCards(); refresh();
+})();
+</script>
 </body></html>
